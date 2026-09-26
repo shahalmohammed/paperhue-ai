@@ -1,0 +1,124 @@
+/* Paperhue chat widget. Change the theme with the variables below. */
+
+.ph-chat {
+  --ph-accent: #1f6f5c;
+  --ph-accent-text: #ffffff;
+  --ph-surface: #ffffff;
+  --ph-text: #1f2328;
+  --ph-bot-bubble: #f0f2f1;
+  --ph-border: #e5e7e6;
+  --ph-error: #b42318;
+
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9999;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.ph-chat__toggle {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ph-accent);
+  color: var(--ph-accent-text);
+  font-size: 24px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+}
+
+.ph-chat__panel {
+  position: absolute;
+  right: 0;
+  bottom: 70px;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 32px));
+  height: 480px;
+  max-height: 70vh;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ph-surface);
+  color: var(--ph-text);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.2);
+}
+
+.ph-chat__panel[hidden] {
+  display: none;
+}
+
+.ph-chat__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--ph-accent);
+  color: var(--ph-accent-text);
+}
+
+.ph-chat__close {
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.ph-chat__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.ph-chat__msg {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ph-chat__msg--bot {
+  align-self: flex-start;
+  background: var(--ph-bot-bubble);
+}
+
+.ph-chat__msg--user {
+  align-self: flex-end;
+  background: var(--ph-accent);
+  color: var(--ph-accent-text);
+}
+
+.ph-chat__msg--error {
+  color: var(--ph-error);
+}
+
+.ph-chat__form {
+  display: flex;
+  border-top: 1px solid var(--ph-border);
+}
+
+.ph-chat__input {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+
+.ph-chat__send {
+  padding: 0 14px;
+  border: none;
+  background: none;
+  color: var(--ph-accent);
+  font-weight: 600;
+  cursor: pointer;
+}

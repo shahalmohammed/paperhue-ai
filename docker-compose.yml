@@ -1,0 +1,53 @@
+# Starts everything with one command:  docker compose up -d
+#   api     -> Paperhue AI (FastAPI) on http://localhost:8000
+#   ollama  -> runs the AI models (kept private, not exposed to the internet)
+#   models  -> one-time job that downloads the models into Ollama
+
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./knowledge:/app/knowledge:ro   # edit knowledge files without rebuilding
+      - api-data:/app/data              # vector database
+    depends_on:
+      models:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+    # NVIDIA GPU? Uncomment to use it:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  models:
+    image: ollama/ollama:latest
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull $${CHAT_MODEL:-qwen2.5:3b}
+        ollama pull $${EMBEDDING_MODEL:-nomic-embed-text}
+    env_file: .env
+    restart: "no"
+
+volumes:
+  ollama-models:
+  api-data:
