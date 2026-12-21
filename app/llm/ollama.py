@@ -1,8 +1,3 @@
-"""
-Ollama implementations of LLMProvider and EmbeddingProvider.
-Ollama runs the models on your own machine: https://ollama.com
-"""
-
 from typing import Any
 
 import httpx
@@ -83,11 +78,6 @@ class OllamaChatProvider:
 
 
 class OllamaEmbeddingProvider:
-    """
-    Embeddings with a local model (default: nomic-embed-text).
-    nomic-embed-text expects task prefixes, configurable in settings.
-    """
-
     def __init__(
         self,
         client: httpx.AsyncClient,

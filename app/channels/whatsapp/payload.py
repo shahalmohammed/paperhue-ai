@@ -1,8 +1,3 @@
-"""
-WhatsApp webhook payload models.
-Turns Meta's deeply nested JSON into a flat list of incoming messages.
-"""
-
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -17,11 +12,16 @@ class _Text(_Model):
     body: str
 
 
+class _Audio(_Model):
+    id: str  # media id, used to download the recording
+
+
 class _Message(_Model):
     id: str
     sender: str = Field(alias="from")  # "from" is a Python keyword
     type: str
     text: _Text | None = None
+    audio: _Audio | None = None
 
 
 class _Value(_Model):
@@ -49,13 +49,20 @@ class TextMessage:
 
 
 @dataclass(frozen=True)
+class VoiceMessage:
+    id: str
+    sender: str
+    media_id: str
+
+
+@dataclass(frozen=True)
 class UnsupportedMessage:
     id: str
     sender: str
     type: str
 
 
-IncomingMessage = TextMessage | UnsupportedMessage
+IncomingMessage = TextMessage | VoiceMessage | UnsupportedMessage
 
 
 def parse_incoming_messages(payload: object) -> list[IncomingMessage]:
@@ -71,6 +78,8 @@ def parse_incoming_messages(payload: object) -> list[IncomingMessage]:
             for m in change.value.messages:
                 if m.type == "text" and m.text and m.text.body.strip():
                     messages.append(TextMessage(id=m.id, sender=m.sender, text=m.text.body.strip()))
+                elif m.type == "audio" and m.audio:
+                    messages.append(VoiceMessage(id=m.id, sender=m.sender, media_id=m.audio.id))
                 else:
                     messages.append(UnsupportedMessage(id=m.id, sender=m.sender, type=m.type))
     return messages

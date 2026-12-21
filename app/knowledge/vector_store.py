@@ -1,10 +1,3 @@
-"""
-Vector database access.
-
-`VectorStore` is the contract; `QdrantVectorStore` implements it with Qdrant,
-either embedded (a local folder, no server needed) or a Qdrant server.
-"""
-
 import asyncio
 import uuid
 from typing import Protocol
@@ -56,6 +49,7 @@ class QdrantVectorStore:
 
     def _replace_all_sync(self, chunks: list[Chunk], vectors: list[list[float]]) -> None:
         if self._client.collection_exists(self._collection):
+            self._close_local_collection()
             self._client.delete_collection(self._collection)
         if not chunks:
             return
@@ -74,6 +68,18 @@ class QdrantVectorStore:
                 for chunk, vector in zip(chunks, vectors, strict=True)
             ],
         )
+
+    def _close_local_collection(self) -> None:
+        """
+        Embedded (on-disk) mode only. qdrant-client deletes a collection's folder while its
+        database file is still open; on Windows that silently fails and the old points come
+        back on recreate (breaking a switch to a model with a different vector size).
+        Closing the file first lets the delete work. No-op for a Qdrant server.
+        """
+        local = getattr(self._client, "_client", None)
+        collection = getattr(local, "collections", {}).get(self._collection)
+        if collection is not None and hasattr(collection, "close"):
+            collection.close()
 
     def _search_sync(self, vector: list[float], limit: int) -> list[ScoredChunk]:
         if not self._client.collection_exists(self._collection):

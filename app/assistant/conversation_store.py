@@ -1,9 +1,5 @@
 """
-Conversation memory for channels where the server must remember the chat
-(WhatsApp). The website keeps its own history in the browser.
-
-`ConversationStore` is the contract; swap `InMemoryConversationStore`
-for a Redis/SQLite version to keep memory across restarts.
+Conversation memory for WhatsApp. The website keeps its own history in the browser.
 """
 
 import time

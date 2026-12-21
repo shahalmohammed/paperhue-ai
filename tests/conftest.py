@@ -6,6 +6,7 @@ The real application is built with the real wiring, except:
   - FakeEmbedder     instead of Ollama embeddings (bag-of-words vectors)
   - in-memory Qdrant instead of the on-disk database
   - a mock HTTP transport that records WhatsApp API calls
+  - FakeSpeechToText / FakeTextToSpeech instead of Whisper / Piper (voice tests only)
 """
 
 import hashlib
@@ -23,6 +24,7 @@ from app.container import Container, build_container
 from app.core.types import ChatMessage
 from app.knowledge.vector_store import QdrantVectorStore
 from app.main import create_app
+from app.voice.base import Transcript
 
 KNOWLEDGE = """# About Paperhue
 Paperhue makes handmade paper notebooks and stationery in Kerala.
@@ -77,19 +79,70 @@ class FakeEmbedder:
         return self._vector(text)
 
 
+class FakeSpeechToText:
+    def __init__(self, text: str = "How long is delivery?", language: str = "en") -> None:
+        self.transcript = Transcript(text=text, language=language)
+        self.received: list[bytes] = []
+        self.error: Exception | None = None
+
+    async def warm_up(self) -> None:
+        pass
+
+    async def transcribe(self, audio: bytes) -> Transcript:
+        self.received.append(audio)
+        if self.error:
+            raise self.error
+        return self.transcript
+
+
+class FakeTextToSpeech:
+    def __init__(self) -> None:
+        self.spoken: list[str] = []
+        self.error: Exception | None = None
+
+    async def warm_up(self) -> None:
+        pass
+
+    async def synthesize(self, text: str) -> bytes:
+        self.spoken.append(text)
+        if self.error:
+            raise self.error
+        return b"OggS-reply"
+
+
 class WhatsAppRecorder:
     """Mock transport for the Meta Graph API; records every call."""
 
+    MEDIA_URL = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1"
+
     def __init__(self) -> None:
         self.calls: list[dict] = []
+        self.downloads: list[str] = []
+        self.uploads: list[bytes] = []
+        self.media_available = True
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":  # media download: first the URL, then the file
+            self.downloads.append(str(request.url))
+            if not self.media_available:
+                return httpx.Response(404, json={"error": "not found"})
+            if request.url.host == "lookaside.fbsbx.com":
+                return httpx.Response(200, content=b"OggS-voice-note")
+            return httpx.Response(200, json={"url": self.MEDIA_URL})
+        if request.url.path.endswith("/media"):  # media upload (multipart)
+            self.uploads.append(request.content)
+            return httpx.Response(200, json={"id": "media.out"})
         self.calls.append({"url": str(request.url), "auth": request.headers.get("authorization"), **json.loads(request.content)})
         return httpx.Response(200, json={"messages": [{"id": "wamid.out"}]})
 
     @property
     def texts(self) -> list[tuple[str, str]]:
         return [(c["to"], c["text"]["body"]) for c in self.calls if c.get("type") == "text"]
+
+    @property
+    def audios(self) -> list[tuple[str, str]]:
+        """Voice notes sent: (to, media id). Plain audio files (without `voice: true`) are not counted."""
+        return [(c["to"], c["audio"]["id"]) for c in self.calls if c.get("type") == "audio" and c["audio"].get("voice")]
 
 
 @pytest.fixture
@@ -130,17 +183,40 @@ def whatsapp_api() -> WhatsAppRecorder:
 
 
 @pytest.fixture
-def container(settings, fake_llm, fake_embedder, whatsapp_api) -> Container:
+def fake_stt() -> FakeSpeechToText:
+    return FakeSpeechToText()
+
+
+@pytest.fixture
+def fake_tts() -> FakeTextToSpeech:
+    return FakeTextToSpeech()
+
+
+def _build(settings, fake_llm, fake_embedder, whatsapp_api, **voice) -> Container:
     return build_container(
         settings,
         llm=fake_llm,
         embedder=fake_embedder,
         vector_store=QdrantVectorStore.create(url=None, path=None, collection="test"),
         http=httpx.AsyncClient(transport=httpx.MockTransport(whatsapp_api.handler)),
+        **voice,
     )
 
 
 @pytest.fixture
+def container(settings, fake_llm, fake_embedder, whatsapp_api) -> Container:
+    return _build(settings, fake_llm, fake_embedder, whatsapp_api)
+
+
+@pytest.fixture
 def client(container) -> TestClient:
+    with TestClient(create_app(container=container)) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def voice_client(settings, fake_llm, fake_embedder, whatsapp_api, fake_stt, fake_tts) -> TestClient:
+    """Like `client`, with voice notes enabled (fake speech engines)."""
+    container = _build(settings, fake_llm, fake_embedder, whatsapp_api, speech_to_text=fake_stt, text_to_speech=fake_tts)
     with TestClient(create_app(container=container)) as test_client:
         yield test_client

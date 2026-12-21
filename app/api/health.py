@@ -1,5 +1,3 @@
-"""Health check: GET /health"""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -18,6 +16,7 @@ class HealthResponse(BaseModel):
     knowledge_indexed: bool
     knowledge_chunks: int
     whatsapp_enabled: bool
+    whatsapp_voice_enabled: bool
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -30,4 +29,5 @@ async def health(container: Annotated[Container, Depends(get_container)]) -> Hea
         knowledge_indexed=container.knowledge.ready,
         knowledge_chunks=container.knowledge.chunk_count,
         whatsapp_enabled=container.whatsapp is not None,
+        whatsapp_voice_enabled=container.whatsapp is not None and container.whatsapp.voice_enabled,
     )

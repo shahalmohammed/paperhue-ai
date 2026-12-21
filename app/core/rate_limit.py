@@ -1,10 +1,3 @@
-"""
-In-memory sliding-window rate limiter.
-
-Protects your own computer/server from being overloaded by one visitor.
-For several server instances, replace with a Redis-based limiter.
-"""
-
 import time
 from collections import deque
 from collections.abc import Callable

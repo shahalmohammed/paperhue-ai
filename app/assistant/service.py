@@ -1,11 +1,3 @@
-"""
-AssistantService: the core use case.
-"Given a conversation and a channel, produce Paperhue's reply."
-
-Depends only on interfaces (LLMProvider, Retriever), so it knows nothing
-about Ollama, Qdrant, FastAPI or WhatsApp.
-"""
-
 import time
 
 from app.assistant.prompt import build_system_prompt
@@ -18,6 +10,15 @@ from app.llm.base import LLMProvider
 logger = get_logger(__name__)
 
 FALLBACK_REPLY = "Sorry, I couldn't find an answer. Please contact Paperhue directly."
+
+
+def search_query(conversation: list[ChatMessage]) -> str:
+    """
+    What to search the knowledge for: the question plus the customer's previous message,
+    so follow-ups keep their topic ("What is Paperhue?" then "who is the founder?").
+    """
+    questions = [m.content for m in conversation if m.role == "user"]
+    return "\n".join(questions[-2:])
 
 
 class AssistantService:
@@ -36,10 +37,9 @@ class AssistantService:
 
     async def reply(self, history: list[ChatMessage], channel: Channel) -> str:
         conversation = self._prepare(history)
-        question = conversation[-1].content
 
         started = time.perf_counter()
-        knowledge = await self._retriever.retrieve(question)
+        knowledge = await self._retriever.retrieve(search_query(conversation))
         system = ChatMessage(role="system", content=build_system_prompt(channel, knowledge))
         answer = (await self._llm.chat([system, *conversation])).strip()
 

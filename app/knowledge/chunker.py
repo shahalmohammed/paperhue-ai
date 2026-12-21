@@ -1,8 +1,3 @@
-"""
-Splits documents into small, self-contained chunks.
-Pure functions: no I/O, easy to test.
-"""
-
 import re
 
 from app.knowledge.models import Chunk, Document

@@ -6,7 +6,7 @@ from app.config import Settings
 from app.knowledge.chunker import chunk_document, clean_markdown
 from app.knowledge.index import KnowledgeIndex
 from app.knowledge.loader import load_documents
-from app.knowledge.models import Document
+from app.knowledge.models import Chunk, Document
 from app.knowledge.retriever import SemanticRetriever
 from app.knowledge.vector_store import QdrantVectorStore
 from tests.conftest import KNOWLEDGE, FakeEmbedder
@@ -88,6 +88,22 @@ async def test_retriever_respects_character_budget():
     _, retriever, _ = await make_retriever(max_chars=150)
     chunks = await retriever.retrieve("shipping refund contact")
     assert sum(len(c.text) for c in chunks) <= 150
+
+
+async def test_on_disk_rebuild_replaces_everything_even_with_a_new_vector_size(tmp_path: Path):
+    """Switching embedding model changes the vector size; removed sections must not linger."""
+    first = QdrantVectorStore.create(url=None, path=str(tmp_path), collection="t")
+    old = [Chunk(f"a.md#{i}", "a.md", f"old {i}") for i in range(3)]
+    await first.replace_all(old, [[1.0, 0.0, 0.0]] * 3)
+    await first.close()
+
+    store = QdrantVectorStore.create(url=None, path=str(tmp_path), collection="t")
+    await store.replace_all([Chunk("a.md#0", "a.md", "new")], [[1.0, 0.0, 0.0, 0.0, 0.0]])
+    await store.replace_all([Chunk("a.md#0", "a.md", "newer")], [[0.0, 1.0, 0.0, 0.0, 0.0]])  # rebuild again
+
+    hits = await store.search([0.0, 1.0, 0.0, 0.0, 0.0], limit=10)
+    assert [(h.chunk.id, h.chunk.text) for h in hits] == [("a.md#0", "newer")]
+    await store.close()
 
 
 async def test_irrelevant_question_gets_only_the_overview():

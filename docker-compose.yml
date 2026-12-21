@@ -13,7 +13,7 @@ services:
       - "8000:8000"
     volumes:
       - ./knowledge:/app/knowledge:ro   # edit knowledge files without rebuilding
-      - api-data:/app/data              # vector database
+      - api-data:/app/data              # vector database + voice models (downloaded on first start)
     depends_on:
       models:
         condition: service_completed_successfully
@@ -44,7 +44,7 @@ services:
       - |
         until ollama list >/dev/null 2>&1; do sleep 1; done
         ollama pull $${CHAT_MODEL:-qwen2.5:3b}
-        ollama pull $${EMBEDDING_MODEL:-nomic-embed-text}
+        ollama pull $${EMBEDDING_MODEL:-bge-m3}
     env_file: .env
     restart: "no"
 

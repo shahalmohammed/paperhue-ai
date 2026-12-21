@@ -1,10 +1,3 @@
-"""
-AI model contracts.
-
-Business logic depends only on these interfaces, never on Ollama directly,
-so the model runtime can be swapped without touching the assistant.
-"""
-
 from typing import Protocol
 
 from app.core.types import ChatMessage
@@ -19,9 +12,7 @@ class LLMProvider(Protocol):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
-    ) -> str:
-        """Returns the model's reply to a conversation."""
-        ...
+    ) -> str: ...
 
 
 class EmbeddingProvider(Protocol):

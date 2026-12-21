@@ -1,8 +1,3 @@
-"""
-FastAPI dependencies: give routes access to objects from the container.
-Tests can override these with `app.dependency_overrides`.
-"""
-
 from fastapi import Request
 
 from app.assistant.service import AssistantService

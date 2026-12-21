@@ -1,11 +1,3 @@
-"""
-Composition root: the ONE place where concrete classes are created and wired.
-Everything else receives its dependencies through constructors.
-
-To swap a part (another model runtime, a Redis conversation store,
-another vector DB...), change it here only.
-"""
-
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -24,6 +16,7 @@ from app.knowledge.retriever import SemanticRetriever
 from app.knowledge.vector_store import QdrantVectorStore, VectorStore
 from app.llm.base import EmbeddingProvider, LLMProvider
 from app.llm.ollama import OllamaChatProvider, OllamaEmbeddingProvider
+from app.voice.base import SpeechToText, TextToSpeech
 
 logger = get_logger(__name__)
 
@@ -35,6 +28,8 @@ class Container:
     knowledge: KnowledgeIndex
     web_rate_limiter: RateLimiter
     whatsapp: WhatsAppService | None  # None when WhatsApp settings are missing
+    speech_to_text: SpeechToText | None = None  # None when voice is off
+    text_to_speech: TextToSpeech | None = None
     _closers: list = field(default_factory=list, repr=False)
 
     async def aclose(self) -> None:
@@ -49,8 +44,9 @@ def build_container(
     embedder: EmbeddingProvider | None = None,
     vector_store: VectorStore | None = None,
     http: httpx.AsyncClient | None = None,
+    speech_to_text: SpeechToText | None = None,
+    text_to_speech: TextToSpeech | None = None,
 ) -> Container:
-    """Builds the real application. Tests may pass replacements for any part."""
     http = http or httpx.AsyncClient()
 
     chat_model = llm or OllamaChatProvider(
@@ -100,6 +96,24 @@ def build_container(
         max_message_chars=settings.conversation_max_chars,
     )
 
+    if settings.voice_enabled:
+        # Imported here so the app runs without the voice libraries when voice is off.
+        from app.voice.piper import PiperTextToSpeech
+        from app.voice.whisper import WhisperSpeechToText
+
+        speech_to_text = speech_to_text or WhisperSpeechToText(
+            model=settings.whisper_model,
+            detect_model=settings.whisper_detect_model,
+            languages=settings.voice_languages,
+            download_dir=settings.voice_models_dir / "whisper",
+            max_seconds=settings.voice_max_seconds,
+        )
+        text_to_speech = text_to_speech or PiperTextToSpeech(
+            malayalam_voice=settings.tts_voice_malayalam,
+            english_voice=settings.tts_voice_english,
+            download_dir=settings.voice_models_dir / "piper",
+        )
+
     whatsapp: WhatsAppService | None = None
     if settings.whatsapp_enabled:
         assert settings.whatsapp_token and settings.whatsapp_verify_token and settings.whatsapp_phone_number_id
@@ -118,6 +132,9 @@ def build_container(
             ),
             verify_token=settings.whatsapp_verify_token.get_secret_value(),
             app_secret=settings.whatsapp_app_secret.get_secret_value() if settings.whatsapp_app_secret else None,
+            speech_to_text=speech_to_text,
+            text_to_speech=text_to_speech,
+            voice_reply_with_text=settings.voice_reply_with_text,
         )
     else:
         logger.info("WhatsApp disabled (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_VERIFY_TOKEN not set)")
@@ -128,5 +145,7 @@ def build_container(
         knowledge=knowledge,
         web_rate_limiter=RateLimiter(settings.rate_limit_per_minute, 60),
         whatsapp=whatsapp,
+        speech_to_text=speech_to_text,
+        text_to_speech=text_to_speech,
         _closers=[http.aclose, vector_store.close],
     )

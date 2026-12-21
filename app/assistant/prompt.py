@@ -1,8 +1,3 @@
-"""
-System prompt templates.
-All wording that controls the assistant's behaviour lives here.
-"""
-
 from app.core.types import Channel
 from app.knowledge.models import Chunk
 

@@ -1,5 +1,3 @@
-"""Knowledge layer data types."""
-
 from dataclasses import dataclass
 
 

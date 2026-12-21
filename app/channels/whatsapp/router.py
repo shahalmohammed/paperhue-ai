@@ -1,9 +1,3 @@
-"""
-WhatsApp webhook endpoints.
-    GET  /api/whatsapp/webhook  -> Meta verifies the URL (once)
-    POST /api/whatsapp/webhook  -> Meta delivers incoming messages
-"""
-
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request

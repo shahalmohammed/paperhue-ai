@@ -1,12 +1,3 @@
-"""
-Retrieval: finds the parts of Paperhue's knowledge that answer a question.
-
-`Retriever` is the contract used by the assistant.
-`SemanticRetriever` searches by meaning (embeddings + vector DB), so
-"when will my order arrive?" finds the "Shipping and delivery" section
-even without matching words.
-"""
-
 from typing import Protocol
 
 from app.knowledge.index import KnowledgeIndex

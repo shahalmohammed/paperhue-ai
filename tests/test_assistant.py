@@ -10,12 +10,18 @@ from tests.conftest import FakeLLM
 
 
 class StaticRetriever:
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
     async def retrieve(self, query: str) -> list[Chunk]:
+        self.queries.append(query)
         return [Chunk("paperhue.md#1", "paperhue.md", "## Shipping\nDelivery takes 3-5 days.")]
 
 
-def make_service(llm=None, max_messages=4, max_chars=20):
-    return AssistantService(llm or FakeLLM(), StaticRetriever(), max_messages=max_messages, max_message_chars=max_chars)
+def make_service(llm=None, max_messages=4, max_chars=20, retriever=None):
+    return AssistantService(
+        llm or FakeLLM(), retriever or StaticRetriever(), max_messages=max_messages, max_message_chars=max_chars
+    )
 
 
 def user(text):
@@ -47,6 +53,25 @@ async def test_history_is_limited_and_messages_are_shortened():
     sent = llm.calls[0][1:]
     assert len(sent) == 4
     assert all(len(m.content) <= 20 for m in sent)
+
+
+async def test_search_uses_the_question_and_the_previous_question():
+    """Follow-ups like "who is the founder?" keep the topic of the earlier message."""
+    retriever = StaticRetriever()
+    service = make_service(retriever=retriever, max_messages=6, max_chars=1000)
+
+    await service.reply([user("What is paperhue")], "web")
+    await service.reply(
+        [
+            user("Do you ship to Delhi?"),
+            ChatMessage(role="assistant", content="Yes, we ship across India."),
+            user("What is paperhue"),
+            ChatMessage(role="assistant", content="An online store."),
+            user("Who is rhe founder?"),
+        ],
+        "web",
+    )
+    assert retriever.queries == ["What is paperhue", "What is paperhue\nWho is rhe founder?"]
 
 
 async def test_conversation_must_end_with_a_user_question():

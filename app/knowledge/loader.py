@@ -1,11 +1,3 @@
-"""
-Loads Paperhue's knowledge files from disk.
-
-Put Markdown (.md, .mdx) or text (.txt) files in the `knowledge/` folder.
-`paperhue.md` is treated as the company overview and always loaded first.
-To add another source (a CMS, a database, PDFs...), add a loader function here.
-"""
-
 from pathlib import Path
 
 from app.knowledge.models import Document

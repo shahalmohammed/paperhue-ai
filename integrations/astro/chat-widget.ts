@@ -1,9 +1,3 @@
-/**
- * Chat widget behaviour.
- *   ChatApiClient → talks to the Paperhue AI service (POST {apiUrl}/api/chat)
- *   ChatWidget    → owns the DOM and the conversation state
- */
-
 type Role = "user" | "assistant";
 
 interface ChatMessage {

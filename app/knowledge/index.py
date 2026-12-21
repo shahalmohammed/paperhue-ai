@@ -1,10 +1,3 @@
-"""
-KnowledgeIndex: turns the knowledge folder into a searchable vector index.
-
-Built at startup. If Ollama isn't running yet, it is built automatically
-on the first question instead, so the API still starts.
-"""
-
 import asyncio
 import time
 from collections.abc import Callable
@@ -59,7 +52,6 @@ class KnowledgeIndex:
         return first if first and first.source == OVERVIEW_FILE else None
 
     async def build(self) -> IndexStats:
-        """(Re)builds the index from the knowledge folder."""
         async with self._lock:
             started = time.perf_counter()
             documents = self._load_documents()

@@ -1,5 +1,3 @@
-"""Website chat endpoint: POST /api/chat"""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request

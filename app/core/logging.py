@@ -1,11 +1,3 @@
-"""
-Structured logging: one JSON object per line.
-
-Usage:
-    logger = get_logger(__name__)
-    logger.info("reply generated", extra={"channel": "web", "ms": 812})
-"""
-
 import json
 import logging
 import sys
@@ -37,7 +29,6 @@ def setup_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
-    # Keep third-party libraries quiet unless something is wrong.
     for noisy in ("httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
